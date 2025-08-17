@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>التقاط صورة</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register("{{ url_for('static', filename='sw.js') }}")
+                    .then(reg => console.log('Service worker registered.', reg));
+            });
+        }
+    </script>
+    
+    <style>
+        body { background-color: #000; margin: 0; overflow: hidden; font-family: 'Cairo', sans-serif; }
+        .camera-view { width: 100vw; height: 100vh; position: relative; display: flex; justify-content: center; align-items: center; }
+        #video { width: 100%; height: 100%; object-fit: cover; }
+        .camera-controls { position: absolute; bottom: 0; left: 0; right: 0; background-color: rgba(0, 0, 0, 0.4); padding: 20px; display: flex; justify-content: center; align-items: center; }
+        #capture-btn { width: 60px; height: 60px; background-color: white; border-radius: 50%; border: 4px solid #ccc; cursor: pointer; }
+        #loader { display: none; position: absolute; color: white; font-size: 20px; background-color: rgba(0,0,0,0.5); padding: 10px 20px; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div class="camera-view">
+        <video id="video" autoplay playsinline></video>
+        <div id="loader">جاري المعالجة...</div>
+        <div class="camera-controls">
+            <button id="capture-btn"></button>
+        </div>
+    </div>
+    <canvas id="canvas" style="display:none;"></canvas>
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const captureBtn = document.getElementById('capture-btn');
+        const loader = document.getElementById('loader');
+
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' }
+                });
+                video.srcObject = stream;
+            } catch (err) {
+                console.error("Camera Error: ", err);
+                loader.style.display = 'block';
+                loader.innerText = 'خطأ في الكاميرا';
+            }
+        }
+        captureBtn.addEventListener('click', () => {
+            loader.style.display = 'block';
+            captureBtn.style.display = 'none';
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(blob => {
+                const file = new File([blob], `capture.jpg`, { type: 'image/jpeg' });
+                const formData = new FormData();
+                formData.append('photo', file);
+                fetch('/classify', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.text())
+                .then(html => {
+                    document.open();
+                    document.write(html);
+                    document.close();
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    loader.innerText = "حدث خطأ";
+                });
+            }, 'image/jpeg');
+        });
+        startCamera();
+    </script>
+</body>
+</html>

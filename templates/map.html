@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>موقع تكدس النفايات</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register("{{ url_for('static', filename='sw.js') }}")
+                    .then(reg => console.log('Service worker registered.', reg));
+            });
+        }
+    </script>
+    
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #f5f5f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .content-card { width: 375px; height: 812px; background-color: white; border-radius: 40px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1); overflow: hidden; display: flex; flex-direction: column; }
+        .card-header { padding: 20px 16px; font-size: 18px; font-weight: bold; text-align: center; border-bottom: 1px solid #eee; flex-shrink: 0; }
+        .map-placeholder { flex-grow: 1; background-color: #e0e0e0; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; text-align: center; color: #757575; }
+        .error-icon { width: 48px; height: 48px; margin-bottom: 16px; color: #6c757d; }
+        .card-footer { padding: 16px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #eee; }
+        .btn { display: block; padding: 12px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; text-decoration: none; color: white; text-align: center; }
+        .btn-danger { background-color: #e53935; }
+        .btn-secondary { background-color: #455a64; }
+    </style>
+</head>
+<body>
+    <div class="content-card">
+        <div class="card-header">موقع تكدس النفايات</div>
+        <div class="map-placeholder">
+            <svg class="error-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zM12 8.25a.75.75 0 01.75.75v3.75a.75.75 0 01-1.5 0V9a.75.75 0 01.75-.75zm0 8.25a.75.75 0 100-1.5.75.75 0 000 1.5z" clip-rule="evenodd" /></svg>
+            <h4>عفواً، حدث خطأ.</h4>
+        </div>
+        <div class="card-footer">
+            <a href="https://maps.google.com" target="_blank" class="btn btn-danger">الحصول على الاتجاهات</a>
+            <a href="/camera" class="btn btn-secondary">تم الوصول، ابدأ الكاميرا</a>
+        </div>
+    </div>
+</body>
+</html>
