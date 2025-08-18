@@ -4,43 +4,110 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>موقع تكدس النفايات</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
-    
-    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register("{{ url_for('static', filename='sw.js') }}")
-                    .then(reg => console.log('Service worker registered.', reg));
-            });
-        }
-    </script>
-    
+
     <style>
         body { font-family: 'Cairo', sans-serif; background-color: #f5f5f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
         .content-card { width: 375px; height: 812px; background-color: white; border-radius: 40px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1); overflow: hidden; display: flex; flex-direction: column; }
-        .card-header { padding: 20px 16px; font-size: 18px; font-weight: bold; text-align: center; border-bottom: 1px solid #eee; flex-shrink: 0; }
-        .map-placeholder { flex-grow: 1; background-color: #e0e0e0; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; text-align: center; color: #757575; }
-        .error-icon { width: 48px; height: 48px; margin-bottom: 16px; color: #6c757d; }
-        .card-footer { padding: 16px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #eee; }
-        .btn { display: block; padding: 12px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; text-decoration: none; color: white; text-align: center; }
-        .btn-danger { background-color: #e53935; }
+        #map { width: 100%; height: 60%; background-color: #e0e0e0; }
+        .info-panel { padding: 15px 20px; text-align: center; border-bottom: 1px solid #eee; }
+        .info-panel h3 { margin: 0 0 5px 0; font-size: 18px; color: #333; }
+        .info-panel p { margin: 0; font-size: 16px; color: #666; }
+        .info-panel .loader { font-style: italic; }
+        .card-footer { padding: 15px 20px; margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+        .btn { display: block; width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; text-decoration: none; color: white; text-align: center; box-sizing: border-box; }
+        .btn-primary { background-color: #1a73e8; }
         .btn-secondary { background-color: #455a64; }
+        .btn.disabled { background-color: #aaa; pointer-events: none; }
     </style>
 </head>
 <body>
     <div class="content-card">
-        <div class="card-header">موقع تكدس النفايات</div>
-        <div class="map-placeholder">
-            <svg class="error-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zM12 8.25a.75.75 0 01.75.75v3.75a.75.75 0 01-1.5 0V9a.75.75 0 01.75-.75zm0 8.25a.75.75 0 100-1.5.75.75 0 000 1.5z" clip-rule="evenodd" /></svg>
-            <h4>عفواً، حدث خطأ.</h4>
+        <div id="map"></div>
+        <div class="info-panel">
+            <h3 id="location-name">جاري تحديد الموقع...</h3>
+            <p id="info-text" class="loader">يرجى السماح بالوصول لموقعك...</p>
         </div>
         <div class="card-footer">
-            <a href="https://maps.google.com" target="_blank" class="btn btn-danger">الحصول على الاتجاهات</a>
-            <a href="/camera" class="btn btn-secondary">تم الوصول، ابدأ الكاميرا</a>
+            <a id="directions-btn" href="#" target="_blank" class="btn btn-primary disabled">الحصول على الاتجاهات</a>
+            <a href="/camera" class="btn btn-secondary">وصلت للموقع، ابدأ التصوير</a>
         </div>
     </div>
+
+<script>
+    // --- الإعدادات ---
+    const trashLat = {{ location.lat }};
+    const trashLon = {{ location.lon }};
+    const trashName = "{{ location.name|safe }}";
+
+    const locationNameEl = document.getElementById('location-name');
+    const infoTextEl = document.getElementById('info-text');
+    const directionsBtn = document.getElementById('directions-btn');
+
+    locationNameEl.innerText = trashName;
+
+    // --- تهيئة الخريطة ---
+    const map = L.map('map').setView([trashLat, trashLon], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    const trashMarker = L.marker([trashLat, trashLon]).addTo(map).bindPopup('<b>موقع النفايات</b>');
+
+    // --- تحديد موقع المستخدم ورسم الطريق ---
+    if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(position => {
+            const userLat = position.coords.latitude;
+            const userLon = position.coords.longitude;
+
+            const userMarker = L.marker([userLat, userLon]).addTo(map).bindPopup('<b>أنت هنا</b>');
+            map.fitBounds([
+                [trashLat, trashLon],
+                [userLat, userLon]
+            ], { padding: [50, 50] });
+
+            // --- Fetch Route from OSRM ---
+            const url = `https://router.project-osrm.org/route/v1/driving/${userLon},${userLat};${trashLon},${trashLat}?overview=full&geometries=geojson`;
+
+            infoTextEl.innerText = 'جاري حساب الطريق...';
+
+            fetch(url)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.routes && data.routes.length) {
+                        const route = data.routes[0];
+                        const distance = route.distance / 1000; // to km
+                        const duration = route.duration / 60;   // to minutes
+
+                        // Update info text
+                        infoTextEl.innerText = `المسافة: ${distance.toFixed(1)} كم | الوقت المقدر: ${duration.toFixed(0)} دقيقة`;
+                        infoTextEl.classList.remove('loader');
+
+                        // Draw route line on the map
+                        L.geoJSON(route.geometry, { style: { color: '#1a73e8', weight: 5 } }).addTo(map);
+
+                        // Enable directions button
+                        directionsBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${trashLat},${trashLon}`;
+                        directionsBtn.classList.remove('disabled');
+                    } else {
+                        infoTextEl.innerText = 'تعذر العثور على طريق.';
+                    }
+                })
+                .catch(() => {
+                    infoTextEl.innerText = 'خطأ في الاتصال بخدمة تحديد الطريق.';
+                });
+
+        }, () => {
+            infoTextEl.innerText = 'لا يمكن عرض الطريق بدون الوصول لموقعك.';
+            infoTextEl.classList.remove('loader');
+        });
+    } else {
+        infoTextEl.innerText = 'خاصية تحديد الموقع غير مدعومة.';
+        infoTextEl.classList.remove('loader');
+    }
+</script>
 </body>
 </html>
